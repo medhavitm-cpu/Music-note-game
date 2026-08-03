@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมฝึกอ่านโน้ตบรรทัด 5 เส้น</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Prompt & Mitr for kid-friendly Thai fonts) -->
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fbcfe8 100%);
+            min-height: 100vh;
+            touch-action: manipulation;
+        }
+        .font-mitr {
+            font-family: 'Mitr', sans-serif;
+        }
+        .btn-bounce {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-bounce:active {
+            transform: scale(0.92);
+        }
+        /* Custom particle animation */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-80px) scale(1.5); }
+        }
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 md:p-6 min-h-screen select-none">
+
+    <!-- Header Section -->
+    <header class="w-full max-w-xl text-center mb-2">
+        <div class="inline-block bg-white/80 backdrop-blur-md px-6 py-2 rounded-full shadow-lg border-2 border-pink-300">
+            <h1 class="text-2xl md:text-3xl font-bold font-mitr text-purple-700 flex items-center justify-center gap-2">
+                🎵 ฝึกอ่านโน้ตดนตรี 🎼
+            </h1>
+            <p class="text-xs md:text-sm text-pink-600 font-semibold">ระดับเริ่มต้น: C4 (โด) ถึง G5 (ซอลสูง)</p>
+        </div>
+    </header>
+
+    <!-- Main Game Box -->
+    <main class="w-full max-w-xl bg-white/90 backdrop-blur-md rounded-3xl p-4 md:p-6 shadow-2xl border-4 border-purple-200 relative overflow-hidden my-auto">
+        
+        <!-- Mode & Stats Bar -->
+        <div class="flex justify-between items-center mb-4 bg-purple-50 p-3 rounded-2xl border border-purple-100">
+            <div class="flex gap-2">
+                <button id="btnPractice" onclick="setMode('practice')" class="px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-purple-600 text-white">
+                    🌱 ฝึกซ้อม
+                </button>
+                <button id="btnChallenge" onclick="setMode('challenge')" class="px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-gray-200 text-gray-700">
+                    ⏱️ จับเวลา (60s)
+                </button>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <!-- Streak Badge -->
+                <div class="text-center">
+                    <span class="text-[10px] text-gray-500 block leading-tight">ต่อเนื่อง</span>
+                    <span id="streakCount" class="text-sm font-bold text-orange-500">🔥 0</span>
+                </div>
+                <!-- Score Display -->
+                <div class="text-center bg-yellow-100 px-3 py-1 rounded-xl border border-yellow-300">
+                    <span class="text-[10px] text-yellow-800 block leading-tight">คะแนน</span>
+                    <span id="scoreDisplay" class="text-base font-bold text-yellow-700">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timer Bar (Visible in Challenge Mode) -->
+        <div id="timerContainer" class="hidden mb-3">
+            <div class="flex justify-between text-xs font-bold text-gray-600 mb-1">
+                <span>เวลาเหลือ:</span>
+                <span id="timerText" class="text-red-500">60 วินาที</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                <div id="timerBar" class="bg-red-500 h-full w-full transition-all duration-1000"></div>
+            </div>
+        </div>
+
+        <!-- Floating Feedback Banner Above Staff -->
+        <div id="feedbackText" class="h-8 mb-1 flex items-center justify-center text-xl md:text-2xl font-extrabold font-mitr pointer-events-none opacity-0 transition-all duration-200">
+            ถูกต้อง!
+        </div>
+
+        <!-- Music Staff Canvas Container -->
+        <div class="relative bg-amber-50/50 rounded-2xl border-2 border-amber-200 p-2 shadow-inner flex flex-col items-center justify-center">
+            <canvas id="staffCanvas" width="480" height="200" class="w-full max-w-full h-auto cursor-pointer"></canvas>
+
+            <!-- Audio Replay & Helper Button -->
+            <div class="absolute bottom-2 right-2 flex gap-2">
+                <button onclick="playCurrentNoteSound()" class="bg-white/90 hover:bg-white text-purple-600 border border-purple-200 p-2 rounded-full shadow hover:shadow-md transition text-xs flex items-center gap-1 font-bold">
+                    <i class="fa-solid fa-volume-high text-sm"></i> ฟังเสียงอีกครั้ง
+                </button>
+            </div>
+        </div>
+
+        <!-- Toggle Hint Switch (Practice Mode Only) -->
+        <div id="hintToggleContainer" class="flex items-center justify-between mt-3 px-2">
+            <label class="inline-flex items-center cursor-pointer text-xs font-semibold text-gray-600">
+                <input type="checkbox" id="toggleHint" onchange="drawStaff()" class="sr-only peer">
+                <div class="relative w-9 h-5 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+                <span class="ms-2">💡 แสดงชื่อโน้ตบนบรรทัด 5 เส้น</span>
+            </label>
+        </div>
+
+        <!-- Note Buttons Grid -->
+        <div class="mt-4">
+            <p class="text-center text-xs font-bold text-gray-500 mb-2">กดเลือกตัวอักษรโน้ตที่ถูกต้อง:</p>
+            <div id="buttonsGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-2 md:gap-2.5">
+                <!-- Buttons generated dynamically in JavaScript -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer / Credits -->
+    <footer class="mt-3 text-center text-xs text-gray-600">
+        <p>🎮 สื่อการเรียนรู้ดนตรีสำหรับเด็ก | โน้ต C4 ถึง G5</p>
+    </footer>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl p-6 text-center max-w-sm w-full shadow-2xl border-4 border-purple-300 transform transition-all scale-95 opacity-0" id="modalContent">
+            <div class="text-5xl mb-2">🏆</div>
+            <h2 class="text-2xl font-bold font-mitr text-purple-800">หมดเวลาแล้ว!</h2>
+            <p class="text-gray-600 text-sm mt-1">เก่งมากเลยครับน้องๆ!</p>
+            
+            <div class="bg-purple-50 rounded-2xl p-4 my-4 border border-purple-100">
+                <div class="text-xs text-gray-500">คะแนนสุทธิของคุณ</div>
+                <div id="finalScore" class="text-4xl font-extrabold text-purple-700 font-mitr">0</div>
+                <div id="highScoreText" class="text-xs text-amber-600 font-bold mt-1">คะแนนสูงสุด: 0</div>
+            </div>
+
+            <button onclick="restartChallenge()" class="w-full py-3 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold rounded-2xl shadow-lg btn-bounce">
+                🚀 เล่นอีกครั้ง
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // 1. Note Data Definition (Range: C4 to G5)
+        const NOTES = [
+            { id: 'C4', letter: 'C', thai: 'โด', pitch: 261.63, step: 0, color: 'bg-red-500 hover:bg-red-600 border-red-600' },
+            { id: 'D4', letter: 'D', thai: 'เร', pitch: 293.66, step: 1, color: 'bg-orange-500 hover:bg-orange-600 border-orange-600' },
+            { id: 'E4', letter: 'E', thai: 'มี', pitch: 329.63, step: 2, color: 'bg-amber-500 hover:bg-amber-600 border-amber-600' },
+            { id: 'F4', letter: 'F', thai: 'ฟา', pitch: 349.23, step: 3, color: 'bg-emerald-500 hover:bg-emerald-600 border-emerald-600' },
+            { id: 'G4', letter: 'G', thai: 'ซอล', pitch: 392.00, step: 4, color: 'bg-teal-500 hover:bg-teal-600 border-teal-600' },
+            { id: 'A4', letter: 'A', thai: 'ลา', pitch: 440.00, step: 5, color: 'bg-cyan-500 hover:bg-cyan-600 border-cyan-600' },
+            { id: 'B4', letter: 'B', thai: 'ที', pitch: 493.88, step: 6, color: 'bg-blue-500 hover:bg-blue-600 border-blue-600' },
+            { id: 'C5', letter: 'C5', thai: 'โดสูง', pitch: 523.25, step: 7, color: 'bg-indigo-500 hover:bg-indigo-600 border-indigo-600' },
+            { id: 'D5', letter: 'D5', thai: 'เรสูง', pitch: 587.33, step: 8, color: 'bg-purple-500 hover:bg-purple-600 border-purple-600' },
+            { id: 'E5', letter: 'E5', thai: 'มีสูง', pitch: 659.25, step: 9, color: 'bg-fuchsia-500 hover:bg-fuchsia-600 border-fuchsia-600' },
+            { id: 'F5', letter: 'F5', thai: 'ฟาสูง', pitch: 698.46, step: 10, color: 'bg-pink-500 hover:bg-pink-600 border-pink-600' },
+            { id: 'G5', letter: 'G5', thai: 'ซอลสูง', pitch: 783.99, step: 11, color: 'bg-rose-500 hover:bg-rose-600 border-rose-600' }
+        ];
+
+        // Game State Variables
+        let currentNote = null;
+        let score = 0;
+        let streak = 0;
+        let highScore = 0;
+        let gameMode = 'practice'; // 'practice' or 'challenge'
+        let timer = 60;
+        let timerInterval = null;
+        let isAnswerLocked = false;
+
+        // Audio Context Setup
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Web Audio Synthesizer for Notes
+        function playTone(freq, type = 'sine', duration = 0.5) {
+            initAudio();
+            if (!audioCtx) return;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            // Natural piano envelope
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playSuccessSound() {
+            initAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now); // C5
+            osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+            osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(now + 0.4);
+        }
+
+        function playErrorSound() {
+            initAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.setValueAtTime(140, now + 0.15);
+
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(now + 0.35);
+        }
+
+        function playCurrentNoteSound() {
+            if (currentNote) {
+                playTone(currentNote.pitch, 'sine', 0.8);
+            }
+        }
+
+        // Initialize UI Elements
+        const canvas = document.getElementById('staffCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function createButtons() {
+            const grid = document.getElementById('buttonsGrid');
+            grid.innerHTML = '';
+
+            NOTES.forEach(note => {
+                const btn = document.createElement('button');
+                btn.className = `${note.color} text-white font-bold py-2 px-1 rounded-2xl shadow-md border-b-4 text-center btn-bounce flex flex-col items-center justify-center leading-tight`;
+                btn.onclick = () => checkAnswer(note);
+                
+                btn.innerHTML = `
+                    <span class="text-xl md:text-2xl font-extrabold tracking-wide font-sans">${note.letter}</span>
+                    <span class="text-[10px] opacity-90 font-mitr">(${note.thai})</span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        // Drawing Staff Logic
+        function drawStaff() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const lineSpacing = 16;
+            const line1Y = 145; // Bottom line (E4) - Shifted down slightly to fit G5
+            const startX = 40;
+            const endX = canvas.width - 40;
+
+            // Draw 5 Staff Lines
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+
+            for (let i = 0; i < 5; i++) {
+                const y = line1Y - (i * lineSpacing);
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.lineTo(endX, y);
+                ctx.stroke();
+            }
+
+            // Draw Current Note if selected
+            if (currentNote) {
+                drawNoteHead(currentNote, line1Y, lineSpacing);
+            }
+        }
+
+        // Draw Note on Staff
+        function drawNoteHead(note, line1Y, spacing) {
+            const noteX = canvas.width / 2;
+            const stepHeight = spacing / 2;
+            const noteY = line1Y - ((note.step - 2) * stepHeight);
+
+            const showHint = document.getElementById('toggleHint').checked;
+
+            ctx.save();
+
+            // Draw Ledger Line for C4 (Middle C)
+            if (note.step === 0) { // C4
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(noteX - 22, noteY);
+                ctx.lineTo(noteX + 22, noteY);
+                ctx.stroke();
+            }
+
+            // Draw Note Stem
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            if (note.step >= 6) { // B4 and above: Stem goes down
+                ctx.moveTo(noteX - 10, noteY);
+                ctx.lineTo(noteX - 10, noteY + 42);
+            } else { // Below B4: Stem goes up
+                ctx.moveTo(noteX + 10, noteY);
+                ctx.lineTo(noteX + 10, noteY - 42);
+            }
+            ctx.stroke();
+
+            // Draw Filled Notehead
+            ctx.translate(noteX, noteY);
+            ctx.rotate(-0.25);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 12, 9, 0, 0, 2 * Math.PI);
+            ctx.fill();
+
+            ctx.restore();
+
+            // Draw Helper Hint Text if enabled
+            if (showHint) {
+                ctx.save();
+                ctx.fillStyle = '#9333ea';
+                ctx.font = 'bold 18px Prompt';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${note.letter} (${note.thai})`, noteX, noteY - 25);
+                ctx.restore();
+            }
+        }
+
+        // Pick a Random Note
+        function pickRandomNote() {
+            let nextNote;
+            do {
+                const randomIndex = Math.floor(Math.random() * NOTES.length);
+                nextNote = NOTES[randomIndex];
+            } while (currentNote && nextNote.id === currentNote.id && NOTES.length > 1);
+            
+            currentNote = nextNote;
+            drawStaff();
+            playCurrentNoteSound();
+        }
+
+        // Answer Checking Logic
+        function checkAnswer(selectedNote) {
+            if (isAnswerLocked || !currentNote) return;
+
+            if (selectedNote.id === currentNote.id) {
+                // Correct Answer
+                isAnswerLocked = true;
+                score += 10 + Math.min(streak, 5) * 2;
+                streak++;
+                
+                playSuccessSound();
+                showFeedback(true, `ถูกต้อง! ${selectedNote.letter} (${selectedNote.thai})`);
+                createParticleEffect();
+
+                document.getElementById('scoreDisplay').innerText = score;
+                document.getElementById('streakCount').innerText = `🔥 ${streak}`;
+
+                setTimeout(() => {
+                    isAnswerLocked = false;
+                    pickRandomNote();
+                }, 600);
+
+            } else {
+                // Incorrect Answer
+                streak = 0;
+                document.getElementById('streakCount').innerText = `🔥 0`;
+                playErrorSound();
+                showFeedback(false, `ลองอีกทีนะ!`);
+            }
+        }
+
+        // Show Text Feedback Above Staff
+        function showFeedback(isCorrect, text) {
+            const el = document.getElementById('feedbackText');
+            el.innerText = text;
+            el.className = `h-8 mb-1 flex items-center justify-center text-xl md:text-2xl font-extrabold font-mitr pointer-events-none transition-all duration-200 ${
+                isCorrect ? 'text-emerald-600 scale-105 opacity-100' : 'text-rose-500 scale-100 opacity-100'
+            }`;
+
+            setTimeout(() => {
+                el.classList.add('opacity-0');
+            }, 600);
+        }
+
+        // Particle Burst on Correct Answer
+        function createParticleEffect() {
+            const container = document.querySelector('main');
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle text-xl';
+                particle.innerText = ['⭐', '🎵', '✨', '🎉', '🎶'][Math.floor(Math.random() * 5)];
+                particle.style.left = `${40 + Math.random() * 20}%`;
+                particle.style.top = `${40 + Math.random() * 20}%`;
+                container.appendChild(particle);
+
+                setTimeout(() => particle.remove(), 800);
+            }
+        }
+
+        // Game Mode Switcher
+        function setMode(mode) {
+            gameMode = mode;
+            const btnPractice = document.getElementById('btnPractice');
+            const btnChallenge = document.getElementById('btnChallenge');
+            const timerContainer = document.getElementById('timerContainer');
+            const hintContainer = document.getElementById('hintToggleContainer');
+
+            clearInterval(timerInterval);
+
+            if (mode === 'practice') {
+                btnPractice.className = 'px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-purple-600 text-white';
+                btnChallenge.className = 'px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-gray-200 text-gray-700';
+                timerContainer.classList.add('hidden');
+                hintContainer.classList.remove('hidden');
+                resetGameVars();
+                pickRandomNote();
+            } else {
+                btnChallenge.className = 'px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-purple-600 text-white';
+                btnPractice.className = 'px-3 py-1.5 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm bg-gray-200 text-gray-700';
+                timerContainer.classList.remove('hidden');
+                hintContainer.classList.add('hidden');
+                document.getElementById('toggleHint').checked = false;
+                startChallenge();
+            }
+        }
+
+        function resetGameVars() {
+            score = 0;
+            streak = 0;
+            document.getElementById('scoreDisplay').innerText = score;
+            document.getElementById('streakCount').innerText = `🔥 0`;
+        }
+
+        // Challenge Mode Timer
+        function startChallenge() {
+            resetGameVars();
+            timer = 60;
+            updateTimerUI();
+            pickRandomNote();
+
+            timerInterval = setInterval(() => {
+                timer--;
+                updateTimerUI();
+
+                if (timer <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            document.getElementById('timerText').innerText = `${timer} วินาที`;
+            const percent = (timer / 60) * 100;
+            document.getElementById('timerBar').style.width = `${percent}%`;
+        }
+
+        function endGame() {
+            if (score > highScore) {
+                highScore = score;
+            }
+
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('highScoreText').innerText = `คะแนนสูงสุด: ${highScore}`;
+
+            const modal = document.getElementById('gameOverModal');
+            const content = document.getElementById('modalContent');
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 50);
+        }
+
+        function restartChallenge() {
+            const modal = document.getElementById('gameOverModal');
+            const content = document.getElementById('modalContent');
+
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                startChallenge();
+            }, 200);
+        }
+
+        // Window Resize Handling
+        window.addEventListener('resize', () => {
+            drawStaff();
+        });
+
+        // Initialize Game
+        window.onload = () => {
+            createButtons();
+            drawStaff();
+            pickRandomNote();
+        };
+    </script>
+</body>
+</html>
+
